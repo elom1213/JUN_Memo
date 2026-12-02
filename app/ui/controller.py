@@ -83,6 +83,8 @@ class Controller(QObject):
     # ---------------------------------------------------------------- 시작 · 끝
     def start(self):
         """목록 창을 보이고, 지난번 열려 있던 노트들을 다시 연다."""
+        # v01.16 저장 이벤트(메모판 애니메이션) 기준 - 지금 있는 노트는 '바뀐 것' 으로 치지 않는다
+        self._saved_modified = {i: n.get("modified", 0) for i, n in self.store.notes.items()}
         self.list_window.show()
         if self.store.list_view.get("shrunk"):                  # v01.04 줄여 둔 채 껐으면 줄인 채로
             self.list_window.set_shrunk(True, emit=False)
@@ -118,6 +120,7 @@ class Controller(QObject):
 
     def save_now(self):
         self._save_timer.stop()
+        self._report_saved_notes()
         if self.list_window.isVisible():
             self.store.list_view["geometry"] = self.list_window.geometry_list()
         self.store.save()
@@ -126,6 +129,18 @@ class Controller(QObject):
         self.list_window.refresh()
         if self.auto_check and not self._closing:
             self._pending_timer.start()             # v01.14 Push Shared ● 갱신 (모아서 한 번)
+
+    def _report_saved_notes(self):
+        """v01.16 지난번 저장 이후 내용이 바뀐(또는 새로 생긴) 노트를 목록 창 애니메이션에 알린다 - 메모판에 그 색 노트가 떨어진다.
+        처음 한 번은 기준만 잡는다(켤 때 모든 노트가 한꺼번에 떨어지지 않게)."""
+        seen = getattr(self, "_saved_modified", None)
+        now = {i: n.get("modified", 0) for i, n in self.store.notes.items()}
+        self._saved_modified = now
+        if seen is None:
+            return
+        changed = [self.store.notes[i] for i, m in now.items() if m > seen.get(i, -1)]
+        if changed:
+            self.list_window.notes_saved(changed)
 
     def _pull_content(self, note_id):
         win = self.windows.get(note_id)

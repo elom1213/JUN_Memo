@@ -58,8 +58,12 @@
 #        `…` 에 Check GitHub ... every few minutes(기본 켜짐) · Check GitHub now. Pull / Push 는 확인이 끝나길 기다린 뒤 실행.
 # 01.15  (2026-12-02) 줄인 창 크기 기억 (Maya_Python A00240 · A00210 · A00220 와 같은 수정, 사용자 요청) - Shrink 한 뒤 바꾼 창 크기를 기억해 다음 Shrink 도 그 크기.
 #        전엔 늘 272 x 155 로 돌아갔다. 상태의 shrunk_size 에 남아 다시 켜도 그대로. 펼 때는 예전처럼 줄이기 전 크기.
+# 01.16  (2026-12-02) Shrink 애니메이션 "Corkboard" - 스카이라인 빈 패킹(사용자 요청: 알고리즘을 표현한 애니메이션).
+#        크기가 다른 스티커가 가장 낮은 자리를 찾아(후보를 빛으로 훑고 금색으로 고름) 떨어져 메모판을 채운다. 쌓인 윗선(스카이라인)이 빛나고
+#        판이 천천히 흘러 끝없이 이어진다. 색 = 실제 노트 색 비율, 노트를 저장 · 새로 만들면 그 색 노트가 곧바로 떨어지며 빛난다.
+#        짙은 숯색 바탕. … > Shrink Animation 에서 Corkboard(기본) / Sticky Note(기존), list_view.shrink_anim. 줄인 창을 키우면 따라 커진다.
 
-VERSION = "01.15"
+VERSION = "01.16"
 APP_NAME = "JUN Memo"
 APP_USER_MODEL_ID = "JUN.Memo"
 LAST_UPDATE = "2026-12-02"

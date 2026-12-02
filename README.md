@@ -31,6 +31,8 @@ Windows 10 · 11 의 **스티커 메모(Sticky Notes)** 처럼 쓰는 독립 실
 - **`+`** (Ctrl+N) — 새 노트. 기본 색은 **저장된 노트 색** — 마지막으로 고른 노트 색(v01.08, 처음엔 노랑). 필터가 `Shared` 면 공유 노트로 만든다.
 - **`Shrink`** (v01.04) — 목록 창을 **272 x 155** 로 줄이고 **움직이는 아이콘**(색 스티커가 떨어져 → 연필이 세 줄 쓰고 → 압정 → 날아가고 다음 색, 끝없이 반복)과
   `Shrunk` · `Pin` 만 남긴다(Shrunk 는 켜져도 빨갛지 않다). 아이콘을 클릭하거나 `Shrunk` 를 누르면 원래 크기 · 검색어 · 필터 그대로 펴진다. 줄인 채 끄면 줄인 채로 켜진다.
+  **v01.16 기본 애니메이션은 `Corkboard`** — 스카이라인 빈 패킹으로 스티커가 메모판을 채우며 끝없이 흐르고, 노트를 저장 · 새로 만들면 그 색 노트가 빛나며 떨어진다.
+  `… > Shrink Animation` 에서 `Sticky Note`(위의 기존 아이콘)로 바꿀 수 있다.
 - **`Pin`** — 목록 창을 늘 맨 위에(켜지면 `Pinned` · 연한 빨강). 줄인 동안에는 Shrunk 아래.
 - **`…`** — 목록 창 **색**(7색 견본 · `Custom list color...`) · `Reload shared notes` · **`Add to Start Menu`** · `Pin to Taskbar` (4장).
   목록 창은 모든 부분(배경 · 글자 · 검색칸)을 고른 색으로 칠한다 — 윈도우 다크 모드에서도 글자가 보인다. 색 · Pin · 자리는 기억.
@@ -128,6 +130,7 @@ JUN_Memo/
 ├── app/core/shell_integration.py  # 시작 메뉴 바로가기 · 고정 · 창 재실행 정보 (Video Tool 에서 옮김)
 ├── app/ui/note_window.py  # 스티커 창
 ├── app/ui/memo_anim.py    # Shrink 동안의 아이콘 애니메이션 (v01.04)
+├── app/ui/pack_anim.py    # Shrink 애니메이션 Corkboard - 스카이라인 빈 패킹 (v01.16, 기본)
 ├── app/ui/list_window.py  # 노트 목록 창
 ├── app/ui/controller.py   # 목록 · 노트 창 · 저장 잇기 (자동 저장, 빈 노트 지우기, 다시 열기) · 원격 확인 주기 (v01.14)
 ├── app/ui/sync_worker.py  # 원격 확인을 백그라운드 스레드로 (v01.14)

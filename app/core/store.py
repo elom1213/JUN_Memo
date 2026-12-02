@@ -286,6 +286,8 @@ class NoteStore(object):
         if (isinstance(small, (list, tuple)) and len(small) == 2
                 and all(isinstance(v, int) and not isinstance(v, bool) and v > 0 for v in small)):
             self.list_view["shrunk_size"] = [int(small[0]), int(small[1])]
+        if lv.get("shrink_anim") in ("cork", "note"):                 # v01.16 Shrink 애니메이션
+            self.list_view["shrink_anim"] = lv["shrink_anim"]
         order = state.get("order")
         self.order = [str(i) for i in order if str(i) in self.notes] if isinstance(order, list) else []
         # v01.08 새 노트 기본 색: state.json 의 note_color → 없으면(옛 파일) 가장 최근에 고친 노트 색 → 노랑

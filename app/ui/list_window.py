@@ -23,14 +23,23 @@ v01.14 동기화 알림 (A000080 JUN_Library 와 같은 방식)
 import time
 
 from PySide6.QtCore import QEvent, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QColor, QFont, QFontMetrics
+from PySide6.QtGui import QAction, QActionGroup, QColor, QFont, QFontMetrics
 from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QColorDialog, QFrame, QGridLayout, QHBoxLayout, QLabel,
                                QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QRadioButton, QSizePolicy,
-                               QToolButton, QVBoxLayout, QWidget, QWidgetAction)
+                               QStackedWidget, QToolButton, QVBoxLayout, QWidget, QWidgetAction)
 
 from app.config.version import VERSION
 from app.core import store as st
 from app.ui.memo_anim import MemoAnim
+from app.ui.pack_anim import PackAnim
+
+#: Shrink 애니메이션 (v01.16) - (list_view 값, 메뉴 라벨, 툴팁). 첫 항목이 기본.
+SHRINK_ANIMS = (
+    ("cork", "Corkboard (Skyline Packing)",
+     "Sticky notes packed onto a corkboard by the skyline bin-packing algorithm - a saved or new note drops in and lights up."),
+    ("note", "Sticky Note",
+     "The classic sticky note animation."),
+)
 
 SHRINK_WIDTH = 272          # A00220 · A00240 · A00370 과 같은 줄인 크기
 SHRINK_HEIGHT = 155
@@ -152,10 +161,21 @@ class ListWindow(QWidget):
         row = QHBoxLayout()
         self.header_row = row
         # v01.04 Shrink 동안만 보이는 아이콘 애니메이션 (헤더 왼쪽, 클릭하면 펴기)
-        self.anim = MemoAnim(self)
-        self.anim.clicked.connect(lambda: self.set_shrunk(False))
-        self.anim.hide()
-        row.addWidget(self.anim)
+        # v01.16 Shrink 애니메이션 둘을 한 묶음(anim_stack)에 - 고른 것만 보이고 돈다. self.anim = 지금 고른 위젯.
+        self.anims = {
+            "cork": PackAnim(self, colors_fn=lambda: [n.get("color") for n in self.store.notes.values()]),
+            "note": MemoAnim(self),
+        }
+        self.anim_stack = QStackedWidget(self)
+        for key, _label, _tip in SHRINK_ANIMS:
+            self.anim_stack.addWidget(self.anims[key])
+            self.anims[key].clicked.connect(lambda: self.set_shrunk(False))
+        kind = store.list_view.get("shrink_anim", SHRINK_ANIMS[0][0])
+        self._anim_kind = kind if kind in self.anims else SHRINK_ANIMS[0][0]
+        self.anim = self.anims[self._anim_kind]
+        self.anim_stack.setCurrentWidget(self.anim)
+        self.anim_stack.hide()
+        row.addWidget(self.anim_stack)
         self.lbl_title = QLabel("Sticky Notes")
         tf = self.lbl_title.font()
         tf.setPointSize(14)
@@ -373,7 +393,54 @@ class ListWindow(QWidget):
         self.act_taskbar = QAction("Pin to Taskbar", menu)
         self.act_taskbar.triggered.connect(self.taskbarRequested.emit)
         menu.addAction(self.act_taskbar)
+        # v01.16 Shrink 애니메이션 고르기 (list_view.shrink_anim)
+        menu.addSeparator()
+        anim_menu = menu.addMenu("Shrink Animation")
+        anim_menu.setToolTipsVisible(True)
+        self.anim_group = QActionGroup(self)
+        self.anim_group.setExclusive(True)
+        self.anim_actions = {}
+        for key, label, tip in SHRINK_ANIMS:
+            act = anim_menu.addAction(label)
+            act.setCheckable(True)
+            act.setToolTip(tip)
+            act.setData(key)
+            act.setChecked(key == self._anim_kind)
+            self.anim_group.addAction(act)
+            self.anim_actions[key] = act
+        self.anim_group.triggered.connect(lambda act: self.set_shrink_anim(act.data()))
         return menu
+
+    # ---------------------------------------------------------------- Shrink 애니메이션 (v01.16)
+    def set_shrink_anim(self, kind, emit=True):
+        """Shrink 애니메이션을 바꾼다 ('cork' / 'note'). 줄여 둔 중이면 바로 새 것으로."""
+        if kind not in self.anims:
+            return
+        self.anim_actions[kind].setChecked(True)
+        if kind == self._anim_kind:
+            return
+        self.anim.set_running(False)
+        self._anim_kind = kind
+        self.anim = self.anims[kind]
+        self.anim_stack.setCurrentWidget(self.anim)
+        if self.shrunk:
+            self._start_anim()
+        if emit:
+            self.store.list_view["shrink_anim"] = kind
+            self.viewChanged.emit()
+
+    def _start_anim(self):
+        if isinstance(self.anim, PackAnim):
+            self.anim.reset()
+            self.anim.advance(8.0)              # 판이 어느 정도 찬 모습으로 시작
+        self.anim.set_running(True)
+
+    def notes_saved(self, notes):
+        """노트를 저장 · 새로 만든 순간 (controller.save_now) - 메모판에 그 색 노트가 빛나며 떨어진다."""
+        if not (self.shrunk and isinstance(self.anim, PackAnim)):
+            return
+        for note in notes[:3]:
+            self.anim.note_event(note.get("color") or st.DEFAULT_COLOR, note.get("scope") == st.SCOPE_SHARED)
 
     # ---------------------------------------------------------------- 색 · 핀
     def set_color(self, color, emit=True):
@@ -571,6 +638,14 @@ class ListWindow(QWidget):
         return super().eventFilter(obj, event)
 
     # ---------------------------------------------------------------- Shrink (v01.04)
+    def _title_stretch_index(self):
+        """머리 줄의 빈 공간(제목 뒤 addStretch) 자리."""
+        row = self.header_row
+        for i in range(row.count()):
+            if row.itemAt(i).spacerItem() is not None:
+                return i
+        return -1
+
     def set_shrunk(self, on, emit=True):
         """Shrink 토글 (v01.15) - 줄였을 때의 크기를 기억한다.
 
@@ -621,11 +696,16 @@ class ListWindow(QWidget):
                 w.hide()
             self.notice.hide()                      # v01.14 줄인 동안은 애니메이션 점으로
             self.button_grid.addWidget(self.btn_pin, 1, 0)
-            self.anim.show()
-            self.anim.set_running(True)
+            self.anim_stack.show()
+            self._start_anim()
+            # v01.16 줄인 동안은 애니메이션이 남는 폭을 다 쓴다 (빈 공간 0) - 줄인 창을 키우면 따라 커진다
+            self.header_row.setStretch(self.header_row.indexOf(self.anim_stack), 1)
+            self.header_row.setStretch(self._title_stretch_index(), 0)
         else:
             self.anim.set_running(False)
-            self.anim.hide()
+            self.anim_stack.hide()
+            self.header_row.setStretch(self.header_row.indexOf(self.anim_stack), 0)
+            self.header_row.setStretch(self._title_stretch_index(), 1)
             self.button_grid.addWidget(self.btn_pin, 0, 1)
             for w in self._shrink_hidden:
                 w.show()
@@ -708,7 +788,8 @@ class ListWindow(QWidget):
             self.notice.style().unpolish(self.notice)
             self.notice.style().polish(self.notice)
         self.notice.setVisible(bool(kind) and not self.shrunk)
-        self.anim.set_hint(kind, self.lbl_notice.text() if kind else "")
+        for anim in self.anims.values():          # v01.16 두 애니메이션 모두 (바꿔도 점이 그대로)
+            anim.set_hint(kind, self.lbl_notice.text() if kind else "")
 
     def _notice_action(self):
         kind = self.notice_kind
