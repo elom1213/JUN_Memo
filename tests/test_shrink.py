@@ -100,7 +100,37 @@ try:
     lw2.set_shrunk(False)
     app.processEvents()
     check("restart: opening gives the full size", (lw2.width(), lw2.height()) == FULL, ((lw2.width(), lw2.height()), FULL))
+
+    # v01.15 줄인 창 크기를 바꾸면 다음 Shrink 도 그 크기 (다시 켜도)
+    lw2.set_shrunk(True)
+    app.processEvents()
+    lw2.resize(320, 210)
+    app.processEvents()
+    check("v01.15 resizing while shrunk is remembered", c2.store.list_view.get("shrunk_size") == [320, 210],
+          c2.store.list_view.get("shrunk_size"))
+    lw2.set_shrunk(False)
+    app.processEvents()
+    check("v01.15 open: still the full size (not the shrunk one)", (lw2.width(), lw2.height()) == FULL)
+    check("v01.15 open does not overwrite the remembered size", c2.store.list_view.get("shrunk_size") == [320, 210])
+    lw2.set_shrunk(True)
+    app.processEvents()
+    check("v01.15 shrink again = the latest shrunk size", (lw2.width(), lw2.height()) == (320, 210), (lw2.width(), lw2.height()))
+    lw2.resize(250, 140)
+    app.processEvents()
+    c2.shutdown()
     lw2.close()
+    app.processEvents()
+    c3 = ctl.Controller(st.NoteStore(local))
+    c3.quiet = True
+    c3.start()
+    app.processEvents()
+    lw3 = c3.list_window
+    check("v01.15 restart: comes back shrunk at the last shrunk size", lw3.shrunk and (lw3.width(), lw3.height()) == (250, 140),
+          (lw3.width(), lw3.height()))
+    lw3.set_shrunk(False)
+    app.processEvents()
+    check("v01.15 restart: opening still gives the full size", (lw3.width(), lw3.height()) == FULL, ((lw3.width(), lw3.height()), FULL))
+    lw3.close()
 
     # ---- 장면 타임라인
     a = ma.MemoAnim()

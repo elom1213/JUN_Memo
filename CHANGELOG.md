@@ -1,5 +1,14 @@
 # Changelog — JUN_Memo
 
+## [01.15] - 2026-12-02
+
+- **줄인 창 크기 기억** (사용자 요청 — Maya_Python `A00240_PathTool` · `A00210_FileManager` · `A00220_BackupTool` 과 같은 수정).
+  Shrink 한 뒤 창 가장자리를 끌어 크기를 바꾸고 펴었다가 다시 Shrink 하면 늘 처음 크기(272 x 155)로 줄던 것 → **마지막으로 쓴 줄인 크기**로.
+  - 줄여 둔 동안 `resizeEvent` 가 크기를 상태의 `shrunk_size` 에 적는다(Shrink 전환 중의 크기 변화는 `_shrink_switching` 으로 제외). 다시 켜도 그대로.
+  - 펼 때는 예전처럼 줄이기 전 크기.
+  - 상태 파일을 읽을 때 목록 창 설정을 키별로 골라 담아 `shrunk_size` 가 버려지던 것 → 검증해서 읽는다(`core/store.py`).
+  - 시험 `tests/test_shrink.py` 25/25 (+7: 기억 · 펼 때 원래 크기 · 다시 Shrink = 최신 크기 · 재시작 뒤에도). 나머지 시험 그대로.
+
 ## [01.14] - 2026-11-26
 
 - **[Add] 풀 해야 할 때 · 푸시해야 할 때 알림**(사용자 — `A000080_3030_JUN_Library` v01.01 과 같은 방식).

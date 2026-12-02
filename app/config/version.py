@@ -56,8 +56,10 @@
 #        백그라운드 git fetch → 원격에 새 커밋이 있으면 Pull Shared ●(파란 테두리) + 알림 막대 Pull now, 안 올린 공유 노트가 있으면
 #        Push Shared ●(주황 테두리), 10분 넘게 남으면(시작 때 남아 있던 것은 바로) 알림 막대 Push now. Later 로 감춤. 줄인 창은 아이콘 점.
 #        `…` 에 Check GitHub ... every few minutes(기본 켜짐) · Check GitHub now. Pull / Push 는 확인이 끝나길 기다린 뒤 실행.
+# 01.15  (2026-12-02) 줄인 창 크기 기억 (Maya_Python A00240 · A00210 · A00220 와 같은 수정, 사용자 요청) - Shrink 한 뒤 바꾼 창 크기를 기억해 다음 Shrink 도 그 크기.
+#        전엔 늘 272 x 155 로 돌아갔다. 상태의 shrunk_size 에 남아 다시 켜도 그대로. 펼 때는 예전처럼 줄이기 전 크기.
 
-VERSION = "01.14"
+VERSION = "01.15"
 APP_NAME = "JUN Memo"
 APP_USER_MODEL_ID = "JUN.Memo"
-LAST_UPDATE = "2026-11-26"
+LAST_UPDATE = "2026-12-02"

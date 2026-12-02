@@ -281,6 +281,11 @@ class NoteStore(object):
                           "zoom": clamp_zoom(lv.get("zoom", 1.0)),
                           "check_remote": bool(lv.get("check_remote", True)),       # v01.14
                           "geometry": [int(v) for v in geo] if isinstance(geo, (list, tuple)) and len(geo) == 4 else None}
+        # v01.15 줄였을 때의 창 크기 [가로, 세로] - 사용자가 줄인 창 크기를 바꾸면 다음 Shrink 도 그 크기
+        small = lv.get("shrunk_size")
+        if (isinstance(small, (list, tuple)) and len(small) == 2
+                and all(isinstance(v, int) and not isinstance(v, bool) and v > 0 for v in small)):
+            self.list_view["shrunk_size"] = [int(small[0]), int(small[1])]
         order = state.get("order")
         self.order = [str(i) for i in order if str(i) in self.notes] if isinstance(order, list) else []
         # v01.08 새 노트 기본 색: state.json 의 note_color → 없으면(옛 파일) 가장 최근에 고친 노트 색 → 노랑

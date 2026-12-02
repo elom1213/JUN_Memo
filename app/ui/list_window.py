@@ -144,7 +144,8 @@ class ListWindow(QWidget):
         self.resize(380, 540)              # v01.04 머리 줄에 Shrink · Pin(72 px 둘)이 들어가 조금 넓게
         self.pinned = False
         self.shrunk = False
-        self._full_size = None      # 줄이기 전 크기 (되돌릴 때)
+        self._full_size = None
+        self._shrink_switching = False   # v01.15 Shrink 전환 중      # 줄이기 전 크기 (되돌릴 때)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(10, 10, 10, 10)
@@ -571,6 +572,34 @@ class ListWindow(QWidget):
 
     # ---------------------------------------------------------------- Shrink (v01.04)
     def set_shrunk(self, on, emit=True):
+        """Shrink 토글 (v01.15) - 줄였을 때의 크기를 기억한다.
+
+        줄여 둔 창을 사용자가 늘이거나 줄이면 resizeEvent 가 그 크기를 상태의 `shrunk_size` 에 적고, 다음 Shrink 는
+        SHRINK_WIDTH x SHRINK_HEIGHT 가 아니라 그 크기로 줄인다(상태 파일에 함께 저장돼 다시 켜도 그대로).
+        전환 중(감추기 · resize)의 크기 변화는 사용자가 정한 크기가 아니므로 `_shrink_switching` 으로 뺀다.
+        실제 감추기 · 크기 바꾸기는 `_apply_shrunk`.
+        """
+        self._shrink_switching = True
+        try:
+            self._apply_shrunk(on, emit)
+        finally:
+            self._shrink_switching = False
+
+    def _shrink_target(self):
+        """Shrink 할 때의 크기 - 기억한 크기, 없으면 SHRINK_WIDTH x SHRINK_HEIGHT."""
+        size = self.store.list_view.get("shrunk_size")
+        if (isinstance(size, (list, tuple)) and len(size) == 2
+                and all(isinstance(v, int) and not isinstance(v, bool) and v > 0 for v in size)):
+            return int(size[0]), int(size[1])
+        return SHRINK_WIDTH, SHRINK_HEIGHT
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        # v01.15 줄여 둔 동안 사용자가 바꾼 크기를 기억 (전환 중은 제외)
+        if getattr(self, "shrunk", False) and not getattr(self, "_shrink_switching", False):
+            self.store.list_view["shrunk_size"] = [self.width(), self.height()]
+
+    def _apply_shrunk(self, on, emit=True):
         """애니메이션 · Shrunk · Pin 만 남기고 SHRINK_WIDTH x SHRINK_HEIGHT 로 (A00220_BackupTool 과 같은 방식).
 
         감추는 위젯은 지우지 않고 hide / show 만 - 검색어 · 필터 · 스크롤이 그대로 돌아온다. Pin 은 그리드에서 Shrunk 아래 칸으로.
@@ -607,7 +636,7 @@ class ListWindow(QWidget):
         lay.activate()
         if on:
             self.setMinimumSize(0, 0)
-            self.resize(SHRINK_WIDTH, SHRINK_HEIGHT)
+            self.resize(*self._shrink_target())       # v01.15 기억한 크기 (없으면 272 x 155)
         elif self._full_size:
             self.resize(*self._full_size)
         if emit:
