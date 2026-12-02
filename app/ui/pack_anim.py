@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # Python Script by Ji Hun Park
 # last Update date : 2026-12-02
-# JUN_Memo - Shrink 중의 "Corkboard" 애니메이션: 스카이라인 빈 패킹 (v01.16)
+# JUN_Memo - Shrink 중의 "Corkboard" 애니메이션: 스카이라인 빈 패킹 (v01.16, 이웃과 다른 색 v01.17)
 """
 스티커 메모판을 **스카이라인 빈 패킹(Skyline Bottom-Left)** 으로 채운다.
 
@@ -12,7 +12,8 @@
     끊기지 않게: 더미가 높아지면 판 전체가 아래로 천천히 흐르고 오래된 노트는 아래로 빠져나간다(리셋 없음).
 
 기능과 이어진 것:
-    - 평소 떨어지는 노트의 색 = **실제 노트들의 색 비율** (colors_fn).
+    - 평소 떨어지는 노트의 색 = **그래프 색칠(greedy)** - 맞닿은 노트들과 다른 스티커 색 중 가장 덜 쓴 색 (v01.17).
+      v01.16 은 실제 노트 색 비율(colors_fn)을 따랐는데, 노트가 모두 같은 색이면 판 전체가 한 색이었다(사용자: 전부 회색).
     - **노트를 저장 · 새로 만들면**(note_event) 그 색 노트가 곧바로 떨어지며 강하게 빛난다. Shared 노트엔 파란 점.
     - 오른쪽 위 동기화 점(Pull 파랑 / Push 주황) - MemoAnim 과 같은 set_hint.
 
@@ -114,7 +115,7 @@ class PackAnim(QWidget):
 
     def __init__(self, parent=None, colors_fn=None, seed=None):
         super().__init__(parent)
-        self._colors_fn = colors_fn or (lambda: [])          # () -> 실제 노트 색 목록 (색 이름 / #hex)
+        self._colors_fn = colors_fn or (lambda: [])          # () -> 실제 노트 색 목록 (v01.17 부터 평소 색에는 안 쓴다 - 호환용)
         self._rng = random.Random(seed)
         self.hint = ""
         self._running = False
@@ -141,6 +142,7 @@ class PackAnim(QWidget):
         self._next_spawn = 0.25
         self._queue = []                      # 저장 · 새 노트 이벤트 (색, shared)
         self._events = 0
+        self._used = {}                       # 색 이름 -> 지금까지 쓴 횟수 (v01.17 고르게 퍼지게)
 
     def set_hint(self, kind, tip=""):
         """동기화 알림 점 - 'pull'(파랑) / 'push'(주황) / ''(없음). MemoAnim 과 같다."""
@@ -210,7 +212,7 @@ class PackAnim(QWidget):
             w = self._rng.choice((3, 3, 4))
             h = self._rng.choice((2, 3))
         else:
-            color = self._ambient_color()
+            color = None                      # 자리를 정한 뒤 이웃과 다른 색으로 (v01.17)
             shared = self._rng.random() < 0.2
             w = self._rng.choice((2, 2, 3, 3, 4))
             h = self._rng.choice((2, 2, 3))
@@ -218,20 +220,41 @@ class PackAnim(QWidget):
         for c in range(x, x + w):
             self._skyline[c] = y + h
         fill_waste(self._skyline)
+        if color is None:
+            color = self._pick_color(x, y, w, h)
+        self._used[color] = self._used.get(color, 0) + 1
         pal = st.palette(color)
         self._notes.append({
-            "x": x, "y": y, "w": w, "h": h, "body": QColor(pal["body"]), "header": QColor(pal["header"]),
+            "x": x, "y": y, "w": w, "h": h, "color": color,
+            "body": QColor(pal["body"]), "header": QColor(pal["header"]),
             "text": QColor(pal["text"]), "shared": shared, "event": event, "t0": at, "cands": cands,
             "rot": self._rng.uniform(-3.5, 3.5), "lines": [self._rng.uniform(0.45, 0.9) for _ in range(3)],
         })
         self._next_spawn = at + (0.35 if self._queue else SPAWN_SEC)
 
-    def _ambient_color(self):
-        try:
-            colors = [c for c in (self._colors_fn() or []) if c]
-        except Exception:                      # noqa: BLE001 - 그림이 데이터 문제로 죽지 않게
-            colors = []
-        return self._rng.choice(colors) if colors else self._rng.choice(list(st.COLORS))
+    def neighbours(self, x, y, w, h):
+        """칸 (x, y, w, h) 에 맞닿은(변이 붙거나 겹치는) 판 위 노트들."""
+        out = []
+        for n in self._notes:
+            touch_x = n["x"] <= x + w and x <= n["x"] + n["w"]
+            touch_y = n["y"] <= y + h and y <= n["y"] + n["h"]
+            if not (touch_x and touch_y):
+                continue
+            corner = (n["x"] + n["w"] == x or x + w == n["x"]) and (n["y"] + n["h"] == y or y + h == n["y"])
+            if not corner:                    # 꼭짓점만 닿은 것은 이웃이 아니다
+                out.append(n)
+        return out
+
+    def _pick_color(self, x, y, w, h):
+        """그래프 색칠(greedy) - 맞닿은 노트들이 쓰지 않은 스티커 색 중 지금까지 가장 덜 쓴 색 (v01.17).
+
+        v01.16 은 실제 노트 색 비율을 따랐는데, 노트가 모두 같은 색이면(사용자: 전부 회색) 판 전체가 한 색이 되었다.
+        7 색이라 이웃끼리 같은 색이 될 일은 거의 없고, 덜 쓴 색을 골라 판 전체에 고르게 퍼진다."""
+        names = list(st.COLORS)
+        taken = {n.get("color") for n in self.neighbours(x, y, w, h)}
+        free = [c for c in names if c not in taken] or names
+        low = min(self._used.get(c, 0) for c in free)
+        return self._rng.choice([c for c in free if self._used.get(c, 0) == low])
 
     def note_phase(self, n, t=None):
         """('scan' | 'drop' | 'landed', 진행값 0..1)."""

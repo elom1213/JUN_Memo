@@ -41,13 +41,22 @@ try:
     check("waste: a gap wide enough for a note stays", pa.fill_waste([3, 0, 0, 3]) == [3, 0, 0, 3])
 
     # ---- 위젯
-    a = pa.PackAnim(colors_fn=lambda: ["Pink"] * 9 + ["Blue"], seed=1)
+    a = pa.PackAnim(colors_fn=lambda: ["#474747"] * 3, seed=1)     # v01.17 실제 노트가 모두 같은 회색이어도
     a.resize(150, 118)
     a.advance(0.2)
     check("starts empty, first note is scanning", len(a._notes) <= 1)
-    a.advance(20.0)
-    pinks = sum(1 for n in a._notes if n["body"].name() == st.palette("Pink")["body"].lower())
-    check("ambient colors follow the real notes (mostly Pink)", pinks >= len(a._notes) * 0.5, (pinks, len(a._notes)))
+    pairs = clash = 0
+    seen = set()
+    for _ in range(120):
+        a.advance(0.5)
+        for n in a._notes:
+            seen.add(n["color"])
+            for m in a.neighbours(n["x"], n["y"], n["w"], n["h"]):
+                if m is not n:
+                    pairs += 1
+                    clash += m["color"] == n["color"]
+    check("v01.17 touching notes never share a color (greedy coloring)", pairs > 100 and clash == 0, (pairs, clash))
+    check("v01.17 all 7 sticky colors are used even if every real note is gray", seen == set(st.COLORS), sorted(seen))
     s0 = a._scroll
     a.advance(60.0)
     check("endless: the board keeps scrolling, old notes leave, never resets",
